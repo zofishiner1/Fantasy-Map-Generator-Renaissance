@@ -297,8 +297,10 @@ export class ProductionModule {
     const workers = this.getWorkers(burg);
     if (workers === MAX_WORKERS) log.warn(`Burg ${burg.name} (${burg.i}) workforce is capped at ${MAX_WORKERS}`);
     const deposit = Goods.get(pack.cells.good[burg.cell]);
-    const goals =
-      deposit && !index.productiveGoods.includes(deposit) ? [...index.productiveGoods, deposit] : index.productiveGoods;
+    const productiveGoods = burg.productionGoods
+      ? index.productiveGoods.filter(good => burg.productionGoods!.includes(good.i))
+      : index.productiveGoods;
+    const goals = deposit && !productiveGoods.includes(deposit) ? [...productiveGoods, deposit] : productiveGoods;
 
     return {
       burg,

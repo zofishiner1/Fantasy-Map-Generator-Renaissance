@@ -10,6 +10,13 @@ Check out [Dev board](https://github.com/users/Azgaar/projects/3/views/1?sumFiel
 
 # Current version
 
+**[1.0.0](https://github.com/zofishiner1/Fantasy-Map-Generator-Renaissance/tree/renik-branch) - 2026-12-08**:
+
+- Добавлен калькулятор доходов поселений, территорий и государств с подробной выгрузкой в CSV.
+- Дневной доход = база товаров × доля дохода от товаров для выбранной роли + налоговая база × доля налогового дохода. Доход за игровой месяц равен дневному доходу, умноженному на 30. Итоги территории и государства рекурсивно складывают местный баланс и подчинённые строки.
+- База товаров берётся из последнего расчёта экономики: чистая продукция поселения плюс начисленная торговая маржа. Балансы территории и государства очищаются от счетов дочерних сущностей, чтобы избежать двойного учёта; доли роли применяются к прямому и подчинённому доходу территории.
+- Налоговая база включает уплаченный подушный налог, налог с продаж, пошлины и рыночные сборы, распределённые соответствующему поселению, центру рынка или территории. Неуплаченный подушный налог не учитывается. Для каждой строки отчёт показывает источник, ставку и место зачисления.
+
 Current version of the Fantasy Map Generator is the latest `master` branch. You can download it here: https://github.com/Azgaar/Fantasy-Map-Generator/archive/refs/heads/master.zip. Also see [the wiki](https://github.com/Azgaar/Fantasy-Map-Generator/wiki/Q&A#can-i-use-the-generator-offline).
 
 **[1.161.0](https://github.com/Azgaar/Fantasy-Map-Generator/releases/tag/v1.161.0) - 2026-12-03**:

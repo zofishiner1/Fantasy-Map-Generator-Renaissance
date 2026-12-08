@@ -776,6 +776,7 @@ function editProvinceForm(province: number): void {
     editProvinceName(province);
   });
   applyOption(ensureEl("provinceFormEditorSelect"), p.formName);
+  updateProvinceLieges(p);
   ensureEl<HTMLInputElement>("provinceFormEditorFull").value = p.fullName;
 
   Dialog.open("provinceFormEditor", {
@@ -859,6 +860,10 @@ function renderFormEditor(): void {
         ></span>
       </div>
       <div>
+        <div data-tip="${t("Set the province or county this territory owes allegiance to")}" class="label">${t("Liege")}:</div>
+        <select id="provinceFormEditorLiege" style="display: inline-block; width: 11em; height: 1.645em"></select>
+      </div>
+      <div>
         <div data-tip="${t("Full name")}" class="label">${t("Full name")}:</div>
         <input
           id="provinceFormEditorFull"
@@ -903,11 +908,26 @@ function regenerateFullName(): void {
 function applyFormChange(p: Province): void {
   const formName = ensureEl<HTMLSelectElement>("provinceFormEditorSelect").value;
   const fullName = ensureEl<HTMLInputElement>("provinceFormEditorFull").value.trim();
+  const liege = ensureEl<HTMLSelectElement>("provinceFormEditorLiege").value;
   if (formName !== (p.formName ?? "")) Provinces.setForm(p.i, formName);
+  if ((liege ? +liege : undefined) !== p.liege) Provinces.setLiege(p.i, liege ? +liege : undefined);
   if (fullName && fullName !== p.fullName) Provinces.setFullName(p.i, fullName);
   Layers.draw("provinces");
   Layers.draw("labels");
   refreshProvincesEditor();
+}
+
+function updateProvinceLieges(province: Province): void {
+  const select = ensureEl<HTMLSelectElement>("provinceFormEditorLiege");
+  select.replaceChildren(new Option(t("None"), ""));
+  pack.provinces
+    .filter(
+      candidate => candidate.i && !candidate.removed && candidate.i !== province.i && candidate.state === province.state
+    )
+    .forEach(candidate => {
+      select.add(new Option(candidate.fullName || candidate.name, String(candidate.i)));
+    });
+  select.value = province.liege ? String(province.liege) : "";
 }
 
 function changeCapital(p: number, line: HTMLElement, value: string): void {

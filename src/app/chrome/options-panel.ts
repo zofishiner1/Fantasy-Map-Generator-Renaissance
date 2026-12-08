@@ -465,6 +465,28 @@ addStyle(
 `
 );
 
+addStyle(
+  "income-calculator-button",
+  /* css */ `
+  #incomeCalculatorButton {
+    position: fixed;
+    left: 12px;
+    bottom: 12px;
+    z-index: 8;
+    width: auto;
+    padding: 0.55em 0.8em;
+    border: 1px solid var(--dark-solid);
+    border-radius: 3px;
+    background: var(--bg-light);
+    color: var(--dark-solid);
+    box-shadow: 0 1px 5px #0006;
+    font-weight: bold;
+  }
+  #incomeCalculatorButton::before { margin-right: 0.35em }
+  #incomeCalculatorButton:hover { background: var(--header); color: white }
+  `
+);
+
 const TAB_CONTENT: Record<string, string> = {
   layersTab: "layersContent",
   styleTab: "styleContent",
@@ -575,6 +597,7 @@ function initialize(): void {
   });
 
   ensureEl("viewMode").addEventListener("click", changeViewMode);
+  ensureEl("incomeCalculatorButton").addEventListener("click", () => Controllers.IncomeCalculator.open());
   ensureEl("optionsTrigger").addEventListener("click", showOptions);
   ensureEl("regenerate").addEventListener("click", () => regeneratePrompt());
   ensureEl("optionsHide").addEventListener("click", hideOptions);

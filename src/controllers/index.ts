@@ -27,6 +27,7 @@ export const Controllers = createRegistry(
     DistributionEditor: () =>
       import("@/controllers/economy/goods/goods-distribution-editor").then(m => m.DistributionEditor),
     EconomyOverview: () => import("@/controllers/economy/entities/economy-overview").then(m => m.EconomyOverview),
+    IncomeCalculator: () => import("@/controllers/economy/income-calculator").then(m => m.IncomeCalculator),
     ElevationProfile: () => import("@/controllers/physical/elevation-profile").then(m => m.ElevationProfile),
     EmblemsEditor: () => import("@/controllers/political/emblems/emblems-editor").then(m => m.EmblemsEditor),
     ErasEditor: () => import("@/controllers/society/eras-editor").then(m => m.ErasEditor),

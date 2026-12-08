@@ -23,6 +23,7 @@ export interface Province {
   i: number;
   removed?: boolean;
   state: number;
+  liege?: number;
   lock?: boolean;
   center: number;
   burg: number;
@@ -411,6 +412,24 @@ class ProvinceModule {
     province.fullName = province.formName ? `${province.name} ${province.formName}` : province.name;
   }
 
+  setLiege(provinceId: number, liegeId?: number): void {
+    const province = this.living(provinceId);
+    if (liegeId === undefined) {
+      delete province.liege;
+      return;
+    }
+    const liege = this.living(liegeId);
+    if (liegeId === provinceId) throw new Error("A province cannot be its own liege");
+    if (liege.state !== province.state) throw new Error("A province's liege must belong to the same state");
+    let ancestor: Province | undefined = liege;
+    while (ancestor) {
+      if (ancestor.i === provinceId) throw new Error("A province cannot be subordinate to its own descendant");
+      ancestor = ancestor.liege ? pack.provinces[ancestor.liege] : undefined;
+    }
+    province.liege = liegeId;
+    Pack.markChanged();
+  }
+
   /** Make a burg inside a province its capital */
   setCapital(provinceId: number, burgId: number): void {
     const province = this.living(provinceId);
@@ -440,6 +459,8 @@ class ProvinceModule {
     if (from?.provinces) from.provinces = from.provinces.filter(id => id !== provinceId);
     to.provinces = [...(to.provinces ?? []), provinceId];
     province.state = stateId;
+    if (province.liege && pack.provinces[province.liege]?.state !== stateId) delete province.liege;
+    for (const child of pack.provinces) if (child?.liege === provinceId && child.state !== stateId) delete child.liege;
     const key = `cession:${provinceId}`;
     const first = pack.states[Events.currentAct(key)?.states?.[0] ?? from.i];
     const origin = first.i === stateId ? from : first; // given back: it reads as the latest act
@@ -520,6 +541,7 @@ class ProvinceModule {
       if (owner === provinceId) pack.cells.province[cell] = 0;
     });
     const state = pack.states[province.state];
+    for (const child of pack.provinces) if (child?.liege === provinceId) delete child.liege;
     if (state?.provinces) state.provinces = state.provinces.filter(id => id !== provinceId);
     pack.provinces[provinceId] = { i: provinceId, removed: true } as Province;
     Pack.markChanged();
@@ -537,6 +559,11 @@ class ProvinceModule {
     for (const province of merged) {
       if (!primary.burg && province.burg) primary.burg = province.burg;
       pack.provinces[province.i] = { i: province.i, removed: true } as Province;
+    }
+    for (const province of pack.provinces) {
+      if (!province?.i || province.removed || !province.liege || !ids.has(province.liege)) continue;
+      if (province.i === primaryId) delete province.liege;
+      else province.liege = primaryId;
     }
     pack.cells.province.forEach((owner, cell) => {
       if (ids.has(owner)) pack.cells.province[cell] = primaryId;

@@ -45,6 +45,7 @@ const SHELL_TEXT: [string, string | null, string | null][] = [
   ["#loadButton", t("Load"), t("Load fully-functional map (.map or .gz formats)")],
   ["#zoomReset", t("Zoom Out", { context: "button" }), t("Reset map zoom")],
   ["#searchButton", t("Search", { context: "button" }), t("Search map and commands")],
+  ["#incomeCalculatorButton", t("Income Calculator"), t("Calculate territory income")],
   ["#heightmapFinalize > div", null, t("Drag to move the pane")],
   ["#finalizeHeightmap", t("Exit Customization"), t("Finalize the heightmap and exit the edit mode")],
   ["#assistantBubble", null, t("Azgaar Assistant")]

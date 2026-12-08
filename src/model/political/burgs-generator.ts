@@ -1,6 +1,7 @@
 import { bisectLeft, quadtree } from "d3";
 import { CULTURE_TYPES, type CultureType, DEFAULT_CULTURE_TYPE } from "@/data/culture-types";
 import type { Label } from "@/model/annotations/labels-generator";
+import { Goods } from "@/model/economy/goods-generator";
 import { Routes } from "@/model/economy/routes-generator";
 import { Pack } from "@/model/graph/pack-generator";
 import type { Point } from "@/model/graph/voronoi";
@@ -59,6 +60,7 @@ export interface Burg {
   link?: string;
   MFCG?: string;
   production?: BurgProduction; // units of each good made in the last production run
+  productionGoods?: number[]; // allowed goods; absent means automatic production
   product?: number; // gross product from the last production run
   treasury?: number; // cash balance from the last economy run
   adjustments?: { name: string; value: number }[]; // income a day besides trade; negative for debts or upkeep. The user's, kept on regeneration
@@ -1112,6 +1114,15 @@ class BurgModule {
   /** Set adjustments: named amounts a day besides trade in the map's currency, e.g. [{ name: "Rents", value: 12 }], negative for debts or upkeep. They replace its lines and take effect when production is regenerated */
   setAdjustments(burgId: number, adjustments: { name: string; value: number }[]): void {
     this.living(burgId).adjustments = requireAdjustments(adjustments);
+  }
+
+  setProductionGoods(burgId: number, goods: number[] | undefined): void {
+    const burg = this.living(burgId);
+    if (!goods?.length) {
+      delete burg.productionGoods;
+      return;
+    }
+    burg.productionGoods = [...new Set(goods)].filter(id => Goods.get(id));
   }
 
   /** Lock a burg so regeneration keeps it, or unlock it */
