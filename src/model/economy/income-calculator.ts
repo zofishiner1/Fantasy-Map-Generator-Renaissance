@@ -13,6 +13,13 @@ export type IncomeAmounts = {
 // 28 trading states with output: 408977.37 / 56405.23. Never rebase each month.
 export const PAYOUT_MULTIPLIER = 7.25;
 
+// Особые правила кампании действуют только в калькуляторе, не меняя форму владения на карте.
+export function getProvinceIncomeOverride(stateName: string | undefined, provinceName: string | undefined) {
+  if (stateName?.trim().toLowerCase() === "нордхельм" && provinceName?.trim().toLowerCase() === "готланд")
+    return { level: 1, territoryProduct: 0.5, taxShare: 1 / 3 };
+  return undefined;
+}
+
 const COPPER_PER_SILVER = 100;
 const COPPER_PER_GOLD = 10000;
 

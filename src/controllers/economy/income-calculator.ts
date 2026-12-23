@@ -8,6 +8,7 @@ import {
   calculateIncomeTree,
   formatRpCoins,
   getTaxSettlementRecipient,
+  getProvinceIncomeOverride,
   type IncomeTreeNode,
   type IncomeTreeResult
 } from "@/model/economy/income-calculator";
@@ -216,6 +217,15 @@ function stateProfiles(): Profile[] {
   }
 }
 type Holding = (typeof pack.provinces)[number];
+
+function incomeOverride(province: Holding) {
+  return getProvinceIncomeOverride(pack.states[province.state]?.name, province.name);
+}
+
+function incomeProvinceLevel(province: Holding): number {
+  return incomeOverride(province)?.level ?? provinceLevel(province.i);
+}
+
 const ranks: Record<string, string[]> = {
   kgosi: ["кгоси"],
   chief: ["вождь"],
@@ -229,7 +239,7 @@ function eligibleHolding(p: Holding, profile: Profile): boolean {
   if (profile.id === "headman") return p.name === "Драконьи хребты";
   if (["feudalBaron","feudalLord","governorBaron","governorLord"].includes(profile.id)) {
     const level = profile.id.endsWith("Lord") ? 2 : 1;
-    return provinceLevel(p.i) === level && territorialRole(p, level) === profile.id;
+    return incomeProvinceLevel(p) === level && territorialRole(p, level) === profile.id;
   }
   const forms = ranks[profile.id];
   if (forms) {
@@ -239,7 +249,7 @@ function eligibleHolding(p: Holding, profile: Profile): boolean {
   if (profile.id === "order") return p.name === "Орден";
   if (profile.id === "peace") return p.name === "Миротворцы";
   if (profile.id === "governorCounty" || profile.id === "feudalCounty")
-    return !provinceLevel(p.i) && (!p.liege || ["County", "Earldom"].includes(p.formName));
+    return !incomeProvinceLevel(p) && (!p.liege || ["County", "Earldom"].includes(p.formName));
   return profile.scope !== "state" || !p.liege;
 }
 
@@ -296,7 +306,11 @@ function refreshTargets(): void {
   const eligible = provinces.filter(province => eligibleHolding(province, profile));
   provinceSelect.replaceChildren(
     ...(ruler ? [new Option(t("No direct holding"), "")] : owner && !clanEstate ? [new Option("Все территории (фильтр)", "")] : []),
-    ...eligible.map(province => new Option(province.fullName || province.name, String(province.i)))
+    ...eligible.map(province => {
+      const label = province.fullName || province.name;
+      const name = profile.id === "feudalBaron" && incomeOverride(province) ? label + " (Баронство)" : label;
+      return new Option(name, String(province.i));
+    })
   );
   for (const area of controlledFor(profile,stateId)) {
     const parent = options.map.controlledTerritories?.find(t => t.id === area.parent);
@@ -379,12 +393,17 @@ function calculate(): IncomeTreeResult | null {
     showResultMessage(result, t("Choose a territory to calculate income."));
     return null;
   }
+  // Готланд получает собственные ставки только при выборе всего владения в роли барона.
+  const special = profile.id === "feudalBaron" && province ? incomeOverride(province) : undefined;
+  const effectiveProfile = special
+    ? { ...profile, territoryProduct: special.territoryProduct, taxShare: special.taxShare }
+    : profile;
   const ledger = buildSettlementLedger();
   const areas = buildTerritoryAreaIndex(stateId);
   const root =
     profile.scope === "state"
       ? buildStateTree(stateId, profile, provinceId, ledger, areas)
-      : buildProvinceTree(provinceId, stateId, profile, provinceId, ledger, areas);
+      : buildProvinceTree(provinceId, stateId, effectiveProfile, provinceId, ledger, areas);
   if (!root) {
     showResultMessage(result, t("Choose a territory to calculate income."));
     return null;
@@ -540,7 +559,7 @@ function buildProvinceTree(
   const parentArea = province.liege ? areas.get(province.liege) || 0 : pack.states[stateId].area || 0;
   return {
     name: province.fullName || province.name,
-    kind: t("Region"),
+    kind: profile.id === "feudalBaron" && incomeOverride(province) ? "Баронство" : t("Region"),
     parent: province.liege
       ? pack.provinces[province.liege]?.fullName || pack.provinces[province.liege]?.name || ""
       : "",
