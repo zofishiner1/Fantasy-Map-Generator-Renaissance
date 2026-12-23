@@ -70,6 +70,13 @@ class OutputModule {
     return produced;
   }
 
+  /** Local raw material available to the settlement's workforce, separate from rural output. */
+  getGatheringRate(good: Good, cellId: number): number {
+    if (pack.cells.h[cellId] < 20 || good.recipes?.length || this.getModifiers(good, cellId) <= 0) return 0;
+    const rate = good.biomeOutput?.[pack.cells.biome[cellId]] ?? 0;
+    return Number.isFinite(rate) && rate > 0 ? rate : 0;
+  }
+
   /** Units a day, capped by people; more on bigger maps, as their deposits are as few */
   getDeposit(good: Good, cellId: number): number {
     // A book marker in an old Aurora save represents scribes, never a natural resource.

@@ -7,7 +7,7 @@ import { rn } from "@/utils/number-utils";
 import { canProduce, decentralized, dedicatedWorkshop, isAurora, isIsolatedTribe } from "./aurora";
 import { Markets } from "./markets-generator";
 import { Output } from "./output";
-import { Production } from "./production-generator";
+import { BURG_SPECIALIZATION, MARKET_SPECIALIZATION, Production } from "./production-generator";
 import { Prosperity } from "./prosperity";
 import { Taxes } from "./taxes";
 import { Trade } from "./trade";
@@ -36,7 +36,8 @@ function candidates(b: Burg, market: Market, manual=false) {
     if (isAurora() && !canProduce(g.name, b.state || 0)) return [];
     if (!manual && b.productionGoods && !b.productionGoods.includes(g.i)) return [];
     const deposit = pack.cells.good[b.cell] === g.i;
-    if (!deposit && !g.recipes?.length) return [];
+    const gathering = !deposit && Output.getGatheringRate(g, b.cell) > 0;
+    if (!deposit && !gathering && !g.recipes?.length) return [];
     const productivity = Output.getModifiers(g, b.cell);
     if (!productivity) return [];
 
@@ -49,17 +50,17 @@ function candidates(b: Burg, market: Market, manual=false) {
     const limit = deposit ? pack.states.filter(s => s.i && !s.removed).length : Math.ceil(peers.length / 100);
     const scarce = regions.length <= limit || new Set(regions).size <= 2;
     const adjacent = native.some(p => cells.includes(p.cell));
-    if ((rules?.local ?? (scarce || dedicatedWorkshop(g.name))) && !adjacent) return [];
+    if ((rules?.local ?? (!gathering && (scarce || dedicatedWorkshop(g.name)))) && !adjacent) return [];
 
-    if (!deposit && native.length > 1 && native.every(p => p.port) && !b.port) return [];
+    if (!deposit && !gathering && native.length > 1 && native.every(p => p.port) && !b.port) return [];
     const inputs = g.recipes?.some(recipe => Object.keys(recipe).some(id => resources.has(+id)));
     const orders = demand.get(g.i) || 0;
     // A region without workshops may start a common craft from local inputs.
-    if (!native.length && !deposit && !rules?.states && !(inputs && orders)) return [];
+    if (!native.length && !deposit && !gathering && !rules?.states && !(inputs && orders)) return [];
     const stock = market.goods[g.i]?.stock || 0;
     const tradition = native.length / Math.max(1, local.length);
     const weight =
-      productivity * (1 + tradition) * (1 + orders / (1 + stock + orders)) * (adjacent || inputs || deposit ? 2 : 1);
+      productivity * (1 + tradition) * (1 + orders / (1 + stock + orders)) * (adjacent || inputs || deposit || gathering ? 2 : 1);
     return [{ id: g.i, weight }];
   });
 }
@@ -247,7 +248,14 @@ export function previewWorkshops(id:number, plan:BurgProduction) {
   for(const [g,n] of plan){
     if(!changed.has(g))continue;
     const good=Goods.get(g)!;
-    if(pack.cells.good[b.cell]!==g){
+    const gathering = pack.cells.good[b.cell] !== g ? Output.getGatheringRate(good, b.cell) : 0;
+    if (gathering) {
+      const limit = rn(Production.getWorkers(b) * gathering * Output.getModifiers(good, b.cell) *
+        (1 + BURG_SPECIALIZATION + MARKET_SPECIALIZATION), 2);
+      if (n > Math.max(limit, old.find(([id]) => id === g)?.[1] ?? 0))
+        throw Error(good.name + ": объём превышает местные возможности добычи.");
+    }
+    if(pack.cells.good[b.cell]!==g && !gathering){
       const choices=(good.recipes??[]).flatMap(recipe=>{
         const inputs:Deal[]=[];
         for(const [input,amount] of Object.entries(recipe)){

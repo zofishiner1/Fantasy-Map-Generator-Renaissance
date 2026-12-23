@@ -50,6 +50,7 @@ type BurgDay = {
   produced: number[]; // by good, what its deposit yielded included
   deposit: Good | undefined; // the good of the burg's cell, worked in place of its recipes
   depositLeft: number; // units the deposit can still yield this run
+  gathering: Map<number, number>; // local biome output per worker, separate from the rural population
   goals: Good[]; // what it can make: goods with recipes, and its deposit's
   log?: ProductionLogEntry[]; // kept only in debug mode
   taxRate: number; // the burg's sales tax, paid on what it sells
@@ -362,7 +363,18 @@ export class ProductionModule {
       ? index.productiveGoods.filter(good => burg.productionGoods!.includes(good.i))
       : index.productiveGoods;
     let goals = deposit && !productiveGoods.includes(deposit) ? [...productiveGoods, deposit] : productiveGoods;
-    if (burg.integrated && burg.productionGoods) goals = goals.filter(g => burg.productionGoods?.includes(g.i));
+    const gathering = new Map<number, number>();
+    if (burg.integrated && burg.productionGoods) {
+      goals = goals.filter(g => burg.productionGoods?.includes(g.i));
+      for (const id of burg.productionGoods) {
+        const good = Goods.get(id);
+        if (!good || good === deposit) continue;
+        const rate = Output.getGatheringRate(good, burg.cell);
+        if (!rate) continue;
+        gathering.set(id, rate);
+        if (!goals.includes(good)) goals.push(good);
+      }
+    }
     let workshops: Map<number, number> | undefined;
     if (isAurora()) {
       const plan = burg.workshops ?? burg.production ?? [];
@@ -385,6 +397,7 @@ export class ProductionModule {
       log: recording ? [] : undefined,
       deposit,
       depositLeft: deposit?.value ? (MAX_DEPOSIT_VALUE * (deposit.depositYield ?? 1)) / deposit.value : Infinity,
+      gathering,
       goals,
       taxRate: Taxes.getSalesTax(burg),
       ingredientCosts: 0,
@@ -483,7 +496,7 @@ export class ProductionModule {
     const specialization = this.getSpecialization(index, day, good.i);
     const output = modifier * specialization; // units a worker makes
     let actualYield = Math.min(workerFraction, maxYield);
-    if (!ingredients.length) actualYield = Math.min(actualYield, day.depositLeft / output); // the deposit yields no more
+    if (!ingredients.length && this.isWorkingDeposit(day, good)) actualYield = Math.min(actualYield, day.depositLeft / output); // the deposit yields no more
     const produced = rn(actualYield * output, 2);
     if (!produced) return workerFraction;
 
@@ -518,7 +531,7 @@ export class ProductionModule {
       day.inventory[ingredient.goodId] = left < 0.01 ? 0 : left; // a purchase rounded up leaves crumbs, not stock
     }
 
-    if (!ingredients.length) day.depositLeft -= produced;
+    if (!ingredients.length && this.isWorkingDeposit(day, good)) day.depositLeft -= produced;
     day.inventory[good.i] = (day.inventory[good.i] || 0) + produced;
     day.produced[good.i] = (day.produced[good.i] || 0) + produced;
     day.workersByGood[good.i] = (day.workersByGood[good.i] || 0) + actualYield;
@@ -1000,12 +1013,12 @@ export class ProductionModule {
       day.modifiers[good.i] =
         Output.getModifiers(good, day.burg.cell) * (port ? (good.multipliers?.cultureType?.Naval ?? 1) : 1);
     }
-    return day.modifiers[good.i] * (this.isWorkingDeposit(day, good) ? DEPOSIT_OUTPUT : 1);
+    return day.modifiers[good.i] * (this.isWorkingDeposit(day, good) ? DEPOSIT_OUTPUT : day.gathering.get(good.i) ?? 1);
   }
 
   /** Working its deposit of the good while that lasts, otherwise the good's recipes */
   private getRecipes(index: ProductionIndex, day: BurgDay, good: Good): Recipe[] | undefined {
-    return this.isWorkingDeposit(day, good) ? [{ good, ingredients: [] }] : index.recipesByOutput[good.i];
+    return this.isWorkingDeposit(day, good) || day.gathering.has(good.i) ? [{ good, ingredients: [] }] : index.recipesByOutput[good.i];
   }
 
   private getSpecialization(index: ProductionIndex, day: BurgDay, goodId: number): number {
@@ -1048,7 +1061,9 @@ export class ProductionModule {
     // workers the burg's deposit still has work for; a recipe's inputs bound it below
     let maxYield = Infinity;
     if (!recipe.ingredients.length)
-      maxYield = day.depositLeft >= 0.01 ? day.depositLeft / this.getWorkerOutput(index, day, recipe.good) : 0;
+      maxYield = this.isWorkingDeposit(day, recipe.good)
+        ? day.depositLeft / this.getWorkerOutput(index, day, recipe.good)
+        : day.gathering.has(recipe.good.i) ? Infinity : 0;
     let marketCostTotal = 0;
 
     for (const ingredient of recipe.ingredients) {
