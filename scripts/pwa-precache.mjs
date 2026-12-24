@@ -31,7 +31,10 @@ export function collectPrecacheEntries(dist) {
     .map(entry => path.relative(dist, path.join(entry.parentPath, entry.name)).split(path.sep).join("/"))
     .filter(url => url !== WORKER)
     .sort()
-    .map(url => ({ url, revision: hashFile(path.join(dist, url)) }));
+    .map(url => ({
+      url: url.startsWith("MAP_AURORA/") ? url.split("/").map(encodeURIComponent).join("/") : url,
+      revision: hashFile(path.join(dist, url))
+    }));
 }
 
 export function injectManifest(source, entries) {

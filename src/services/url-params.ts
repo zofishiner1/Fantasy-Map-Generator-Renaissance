@@ -34,7 +34,7 @@ export async function checkLoadParameters(): Promise<void> {
   // На сайте всегда открываем актуальную опубликованную карту.
   // Пользовательские сохранения остаются доступны через обычное меню загрузки.
   if (!isElectron()) {
-    const auroraUrl = new URL(`${import.meta.env.BASE_URL}MAP_AURORA/Aurora.map`, window.location.href);
+    const auroraUrl = new URL(`${import.meta.env.BASE_URL}${__AURORA_MAP_PATH__}`, window.location.href);
     await Services.Load.loadMapFromURL(auroraUrl.href);
     return;
   }

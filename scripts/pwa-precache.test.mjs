@@ -52,3 +52,8 @@ test("injects the manifest where the worker source expects it", () => {
 test("refuses a worker source without the placeholder", () => {
   assert.throws(() => injectManifest("registerRoute();", []), /__WB_MANIFEST/);
 });
+
+test("кодирует имя карты для кеша PWA", () => {
+  const dist = makeDist({ "MAP_AURORA/Аврора #1.map": "map" });
+  assert.equal(collectPrecacheEntries(dist)[0].url, "MAP_AURORA/%D0%90%D0%B2%D1%80%D0%BE%D1%80%D0%B0%20%231.map");
+});

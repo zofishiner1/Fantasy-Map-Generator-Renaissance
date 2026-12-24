@@ -1,5 +1,6 @@
 import { fileURLToPath, URL } from "node:url";
 import type { Plugin } from "vite";
+import { getAuroraMapPath } from "./build/aurora-map.ts";
 
 /**
  * The desktop app ships the same renderer, minus the parts that only make sense on the web:
@@ -53,6 +54,11 @@ const preloadApp = (): Plugin => {
 export default ({ mode }: { mode: string }) => ({
   root: "./src",
   base: mode === "electron" ? "./" : process.env.NETLIFY ? "/" : "/Fantasy-Map-Generator-Renaissance/",
+  define: {
+    __AURORA_MAP_PATH__: JSON.stringify(
+      mode === "electron" ? "" : getAuroraMapPath(new URL("./public/MAP_AURORA/", import.meta.url))
+    )
+  },
   plugins: [slimEnglish, preloadApp(), ...(mode === "electron" ? [stripWebOnlyTags] : [])],
   build: {
     outDir: mode === "electron" ? "../dist-electron/renderer" : "../dist",

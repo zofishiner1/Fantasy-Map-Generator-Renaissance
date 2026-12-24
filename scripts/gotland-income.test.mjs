@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { findAuroraMapFile } from "../build/aurora-map.ts";
 import {
   calculateIncomeTree,
   getProvinceIncomeOverride,
@@ -8,7 +9,8 @@ import {
 } from "../src/model/economy/income-calculator.ts";
 
 test("Ярлство Готланд в Нордхельме получает особые ставки без изменения карты", () => {
-  const map = readFileSync(new URL("../public/MAP_AURORA/Aurora.map", import.meta.url), "utf8").split("\r\n");
+  const directory = new URL("../public/MAP_AURORA/", import.meta.url);
+  const map = readFileSync(new URL(encodeURIComponent(findAuroraMapFile(directory)), directory), "utf8").split("\r\n");
   const states = JSON.parse(map[14]);
   const provinces = JSON.parse(map[30]);
   const gotland = provinces.find(p => p?.fullName === "Ярлство Готланд");
